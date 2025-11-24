@@ -1,16 +1,16 @@
 ---
 # Display name
-title: 吳健雄
+title: Shaikh
 
 # Name pronunciation (optional)
-name_pronunciation: Chien Shiung Wu
+name_pronunciation: Shaikh Baset
 
 # Full name (for SEO)
-first_name: Shiung Wu
-last_name: Chien
+first_name: Shaikh
+last_name: Baset
 
 # Pronouns (optional)
-pronouns: she/her
+pronouns: he/him
 
 # Status emoji
 status:
