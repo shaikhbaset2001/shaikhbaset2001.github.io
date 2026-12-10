@@ -20,10 +20,10 @@
  * or columns without overwriting existing data.
  */
 
-var INITIAL_SECRET = 'REPLACE_OR_AUTO_GENERATE';
 var SCHEMA_VERSION = '2.0.0';
 var ROOT_FOLDER_NAME = 'LifeOS_Master_Storage';
-var SECRET_PROP_KEY = 'LIFEOS_SECRET_TOKEN';
+var SECRET_PROP_KEY = 'APPS_SCRIPT_SECRET';
+var LEGACY_SECRET_PROP_KEY = 'LIFEOS_SECRET_TOKEN';
 
 // ----------------------------------------------------------------------------
 // Tab Definitions (Columns & Structural Setup — Zero Dummy Data)
@@ -291,14 +291,13 @@ function setupSystem() {
   }
 
   var props = PropertiesService.getScriptProperties();
-  var secret = props.getProperty(SECRET_PROP_KEY);
-  if (!secret || (INITIAL_SECRET && INITIAL_SECRET !== 'REPLACE_OR_AUTO_GENERATE' && secret !== INITIAL_SECRET)) {
-    if (INITIAL_SECRET && INITIAL_SECRET !== 'REPLACE_OR_AUTO_GENERATE') {
-      secret = INITIAL_SECRET;
-    } else if (!secret) {
-      secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
-    }
-    props.setProperty(SECRET_PROP_KEY, secret);
+  var secret = props.getProperty(SECRET_PROP_KEY) || props.getProperty(LEGACY_SECRET_PROP_KEY);
+  if (!secret) {
+    secret = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  }
+  props.setProperty(SECRET_PROP_KEY, secret);
+  if (props.getProperty(LEGACY_SECRET_PROP_KEY)) {
+    props.deleteProperty(LEGACY_SECRET_PROP_KEY);
   }
 
   // Provision Drive Folder Structure
@@ -918,7 +917,8 @@ function handleUpdatePublicProfile_(ss, payload) {
 // 4. Helper Utilities
 // ----------------------------------------------------------------------------
 function verifySecret_(incomingSecret) {
-  var stored = PropertiesService.getScriptProperties().getProperty(SECRET_PROP_KEY);
+  var props = PropertiesService.getScriptProperties();
+  var stored = props.getProperty(SECRET_PROP_KEY) || props.getProperty(LEGACY_SECRET_PROP_KEY);
   if (!stored || !incomingSecret) return false;
   var a = String(stored);
   var b = String(incomingSecret);
