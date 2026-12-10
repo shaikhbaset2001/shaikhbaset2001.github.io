@@ -7,7 +7,7 @@ export async function GET() {
   const result = await getPublicShowcaseBundle();
   if (!result.ok) {
     return NextResponse.json(
-      { ok: false, error: result.error || 'Failed to load public showcase data.' },
+      { ok: false, error: 'Failed to load public showcase data.' },
       { status: 502 },
     );
   }
