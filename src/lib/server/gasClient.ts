@@ -1,4 +1,4 @@
-import type { WritingItem } from '@/types/lifeos';
+import type { PublicExperienceItem, PublicProjectItem, WritingItem } from '@/types/lifeos';
 
 export interface GasConfigStatus {
   configured: boolean;
@@ -8,6 +8,8 @@ export interface GasConfigStatus {
 
 export interface PublicBundleData {
   publicProfile: Record<string, string>;
+  publicProjects: PublicProjectItem[];
+  publicExperience: PublicExperienceItem[];
   writings: WritingItem[];
 }
 
@@ -65,7 +67,14 @@ export function setCachedPublicBundle(data: PublicBundleData): void {
 export async function callAppsScript<T = unknown>(
   action: string,
   payload: Record<string, unknown> = {},
-): Promise<{ ok: boolean; data?: T; notConfigured?: boolean; missing?: string[]; error?: string; [key: string]: unknown }> {
+): Promise<{
+  ok: boolean;
+  data?: T;
+  notConfigured?: boolean;
+  missing?: string[];
+  error?: string;
+  [key: string]: unknown;
+}> {
   const status = getGasConfigStatus();
   if (!status.configured) {
     return {
@@ -124,19 +133,25 @@ export async function callAppsScript<T = unknown>(
   }
 }
 
+const EMPTY_PUBLIC_BUNDLE: PublicBundleData = {
+  publicProfile: {},
+  publicProjects: [],
+  publicExperience: [],
+  writings: [],
+};
+
 export async function getPublicShowcaseBundle(): Promise<{
   ok: boolean;
   configured: boolean;
   cached?: boolean;
   data: PublicBundleData;
-  error?: string;
 }> {
   const gasStatus = getGasConfigStatus();
   if (!gasStatus.configured) {
     return {
       ok: true,
       configured: false,
-      data: { publicProfile: {}, writings: [] },
+      data: EMPTY_PUBLIC_BUNDLE,
     };
   }
 
@@ -145,16 +160,25 @@ export async function getPublicShowcaseBundle(): Promise<{
     return { ok: true, configured: true, cached: true, data: cached };
   }
 
-  const result = await callAppsScript<PublicBundleData>('getPublicBundle', {});
+  const result = await callAppsScript<Partial<PublicBundleData>>('getPublicBundle', {});
   if (!result.ok || !result.data) {
+    // Never leak internal Apps Script errors to public visitors
     return {
-      ok: false,
-      configured: true,
-      data: { publicProfile: {}, writings: [] },
-      error: result.error || 'Failed to load public showcase data.',
+      ok: true,
+      configured: false,
+      data: EMPTY_PUBLIC_BUNDLE,
     };
   }
 
-  setCachedPublicBundle(result.data);
-  return { ok: true, configured: true, cached: false, data: result.data };
+  const normalized: PublicBundleData = {
+    publicProfile: result.data.publicProfile || {},
+    publicProjects: Array.isArray(result.data.publicProjects) ? result.data.publicProjects : [],
+    publicExperience: Array.isArray(result.data.publicExperience)
+      ? result.data.publicExperience
+      : [],
+    writings: Array.isArray(result.data.writings) ? result.data.writings : [],
+  };
+
+  setCachedPublicBundle(normalized);
+  return { ok: true, configured: true, cached: false, data: normalized };
 }

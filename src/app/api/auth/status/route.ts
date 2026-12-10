@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  isEnvPasswordConfigured,
-  isSetupRequired,
-  verifyBearerRequest,
-} from '@/lib/server/auth';
+import { isEnvPasswordConfigured, verifyBearerRequest } from '@/lib/server/auth';
 import { getGasConfigStatus } from '@/lib/server/gasClient';
 
 export const dynamic = 'force-dynamic';
@@ -15,9 +11,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     authenticated,
-    setupRequired: isSetupRequired(),
     envPasswordConfigured: isEnvPasswordConfigured(),
-    gasConfigured: gas.configured,
-    missingEnv: gas.missing,
+    // Only expose gas configuration details to authenticated admin sessions
+    gasConfigured: authenticated ? gas.configured : undefined,
+    missingEnv: authenticated ? gas.missing : undefined,
   });
 }

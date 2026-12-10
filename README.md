@@ -1,36 +1,56 @@
-# [Hugo Résumé Theme](https://github.com/HugoBlox/theme-resume)
+# Shaikh Abdul Baset — Personal Platform & LifeOS Command Center
 
-[![Screenshot](./.github/preview.png)](https://hugoblox.com/templates/)
+Personal editorial website, venture portfolio, writings showcase, and private life/business command system engineered by **Shaikh Abdul Baset**.
 
-The Hugo **Résumé Template** empowers you to easily create your job-winning online résumé, showcase your expertise, and share your social profiles to grow your audience.
+## Overview
 
-️**Trusted by 250,000+ researchers, educators, and students.** Highly customizable via the integrated **no-code, block-based website builder**, making every site truly personalized ⭐⭐⭐⭐⭐
+This repository powers two strictly isolated surfaces within a single **Next.js App Router** application:
 
-[![Get Started](https://img.shields.io/badge/-Get%20started-ff4655?style=for-the-badge)](https://hugoblox.com/templates/)
-[![Discord](https://img.shields.io/discord/722225264733716590?style=for-the-badge)](https://discord.com/channels/722225264733716590/742892432458252370/742895548159492138)  
-[![Twitter Follow](https://img.shields.io/twitter/follow/GetResearchDev?label=Follow%20on%20Twitter)](https://x.com/BuildLore)
+1. **Public Editorial & Venture Showcase (`/`)**
+   - Server-cached (ISR) public profile, venture/project portfolio, experience & education timeline, published essays/articles, and contact links.
+   - Multi-language reader interface supporting **20 global languages** (English default, Bengali, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Indonesian, Urdu, Russian, German, Japanese, Turkish, Persian, Malay, Pashto, Uzbek, Swahili, and Vietnamese) with automatic RTL layout support.
+   - Zero hardcoded personal or dummy records — all public content is dynamically managed from the private command center.
 
-[Check out the latest demo](https://hugo-resume-theme.netlify.app/) of what you'll get in less than 10 minutes, or [view the showcase](https://hugoblox.com/creators/).
+2. **Private Life & Business Command Center (`/admin`)**
+   - Unlisted route hidden from search engines (`robots.txt` + `X-Robots-Tag: noindex, nofollow`) and public navigation.
+   - Environment-only password authentication (`ADMIN_PASSWORD`) with IP brute-force rate limiting, timing-safe verification, memory-only Bearer tokens, and 15-minute inactivity auto-logout.
+   - Dynamic modular schema engine for Personal, Family, Social, Economic, and Political life domains, plus one-click provisioning of new Business/Project workspaces, multi-currency accounting (`BDT` / `USD`), daily discipline tracking, and Google Drive media management.
 
-The integrated [**Hugo Blox**](https://hugoblox.com) website builder and CMS makes it easy to create a beautiful website for free. Edit your site in the CMS (or your favorite editor), generate it with [Hugo](https://github.com/gohugoio/hugo), and deploy with GitHub or Netlify. Customize anything on your site with widgets, light/dark themes, and language packs.
+## Technology Stack
 
-- 👉 [**Get Started**](https://hugoblox.com/templates/)
-- 📚 [View the **documentation**](https://docs.hugoblox.com/)
-- 💬 [Chat with the **Hugo Blox Builder community**](https://discord.gg/z8wNYzb) or [**Hugo community**](https://discourse.gohugo.io)
-- ⬇️ **Automatically import citations from BibTeX** with the [Hugo Academic CLI](https://github.com/GetRD/academic-file-converter)
-- 🐦 Share your new site with the community: [@GetResearchDev](https://x.com/BuildLore) [@GeorgeCushen](https://twitter.com/GeorgeCushen) [#MadeWithHugoBlox](https://twitter.com/search?q=%23MadeWithHugoBlox&src=typed_query)
-- 🗳 [Take the survey and help us improve #OpenSource](https://forms.gle/NioD9VhUg7PNmdCAA)
-- 🚀 [Contribute improvements](https://github.com/HugoBlox/hugo-blox-builder/blob/main/CONTRIBUTING.md) or [suggest improvements](https://github.com/HugoBlox/hugo-blox-builder/issues)
-- ⬆️ **Updating?** View the [Update Guide](https://docs.hugoblox.com/) and [Release Notes](https://github.com/HugoBlox/hugo-blox-builder/releases)
+- **Framework**: Next.js (App Router), React 19, TypeScript
+- **Styling**: Tailwind CSS v4 + Typography (`@custom-variant dark` dual-theme architecture)
+- **Database & Storage Bridge**: Google Sheets + Google Drive via self-provisioning Google Apps Script (`apps-script/Code.gs`)
+- **Deployment**: Vercel
 
-## We ask you, humbly, to support this open source movement
+## Environment Configuration
 
-Today we ask you to defend the open source independence of the Hugo Blox Builder and themes 🐧
+Copy `.env.example` to `.env.local` for local development or configure the following server-side variables in Vercel Project Settings:
 
-We're an open source movement that depends on your support to stay online and thriving, but 99.9% of our creators don't give; they simply look the other way.
+```bash
+APPS_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+APPS_SCRIPT_SECRET=your_generated_shared_secret_token
+ADMIN_PASSWORD=your_strong_admin_password
+SESSION_SECRET=optional_32_byte_hex_session_signing_key
+```
 
-### [❤️ Click here to become a GitHub Sponsor, unlocking awesome perks such as _exclusive academic templates and widgets_](https://github.com/sponsors/gcushen)
+> All secrets are read exclusively on the server inside Next.js Route Handlers (`/api/*`) and are never exposed to the browser bundle.
 
-## Demo credits
+## Automated Google Sheet & Drive Provisioning
 
-- [Unsplash](https://unsplash.com/) images
+1. Create a blank Google Spreadsheet in your Google Account.
+2. Open **Extensions → Apps Script**, paste the contents of [`apps-script/Code.gs`](./apps-script/Code.gs), and save.
+3. Run the `setupSystem` function once and grant permissions — all required tabs, headers, and Google Drive folders will be created automatically.
+4. Copy the `APPS_SCRIPT_SECRET` printed in the Execution Log.
+5. Deploy as a **Web App** (`Execute as: Me`, `Who has access: Anyone`) and set `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, and `ADMIN_PASSWORD` in your environment variables.
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+## License
+
+Copyright © Shaikh Abdul Baset. Released under the [MIT License](./LICENSE.md).

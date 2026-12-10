@@ -200,6 +200,34 @@ export interface SocialDraft {
   updated_at?: string;
 }
 
+export interface PublicProjectItem {
+  id: string;
+  title: string;
+  role_or_tag: string;
+  description: string;
+  url: string;
+  status: 'active' | 'launched' | 'building' | 'archived' | string;
+  sort_order: number | string;
+  visible: boolean | string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PublicExperienceItem {
+  id: string;
+  entry_type: 'experience' | 'education' | string;
+  title: string;
+  organization: string;
+  location: string;
+  start_date: string;
+  end_date: string;
+  summary: string;
+  sort_order: number | string;
+  visible: boolean | string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface LifeOSBundle {
   config: Record<string, string>;
   workspaces: Workspace[];
@@ -216,6 +244,8 @@ export interface LifeOSBundle {
   portfolio: FinancePortfolioItem[];
   media: MediaItem[];
   publicProfile: Record<string, string>;
+  publicProjects: PublicProjectItem[];
+  publicExperience: PublicExperienceItem[];
   writings: WritingItem[];
   socialDrafts: SocialDraft[];
 }
@@ -223,8 +253,7 @@ export interface LifeOSBundle {
 export interface AuthStatusResponse {
   ok: boolean;
   authenticated: boolean;
-  setupRequired: boolean;
   envPasswordConfigured: boolean;
-  gasConfigured: boolean;
-  missingEnv: string[];
+  gasConfigured?: boolean;
+  missingEnv?: string[];
 }

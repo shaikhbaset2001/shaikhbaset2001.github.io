@@ -1,21 +1,27 @@
 import crypto from 'node:crypto';
 import type { NextRequest } from 'next/server';
 
-interface ClaimedCredential {
-  saltHex: string;
-  hashHex: string;
+interface RateLimitBucket {
+  failures: number;
+  firstFailureAt: number;
+  lockedUntil: number;
 }
 
 interface AuthGlobalState {
-  claimedCredential: ClaimedCredential | null;
   runtimeFallbackSecret: string;
+  rateLimitMap: Map<string, RateLimitBucket>;
 }
+
+const MAX_FAILED_ATTEMPTS = 5;
+const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours max server token lifetime
 
 const g = globalThis as typeof globalThis & { __lifeosAuthState?: AuthGlobalState };
 if (!g.__lifeosAuthState) {
   g.__lifeosAuthState = {
-    claimedCredential: null,
     runtimeFallbackSecret: crypto.randomBytes(32).toString('hex'),
+    rateLimitMap: new Map<string, RateLimitBucket>(),
   };
 }
 
@@ -39,48 +45,86 @@ export function isEnvPasswordConfigured(): boolean {
   return Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim().length > 0);
 }
 
-export function isSetupRequired(): boolean {
-  return !isEnvPasswordConfigured() && state.claimedCredential === null;
+export function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    return forwarded.split(',')[0].trim() || 'unknown';
+  }
+  return req.headers.get('x-real-ip') || 'unknown';
 }
 
-export function claimInitialPassword(password: string): boolean {
-  if (!isSetupRequired()) {
-    return false;
+export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const bucket = state.rateLimitMap.get(ip);
+  if (!bucket) {
+    return { allowed: true, retryAfterSec: 0 };
   }
-  const saltHex = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, saltHex, 64).toString('hex');
-  state.claimedCredential = { saltHex, hashHex: derived };
-  return true;
+
+  if (bucket.lockedUntil > now) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.ceil((bucket.lockedUntil - now) / 1000),
+    };
+  }
+
+  if (now - bucket.firstFailureAt > WINDOW_MS) {
+    state.rateLimitMap.delete(ip);
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export function recordFailedLogin(ip: string): { locked: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const existing = state.rateLimitMap.get(ip);
+
+  if (!existing || now - existing.firstFailureAt > WINDOW_MS) {
+    state.rateLimitMap.set(ip, {
+      failures: 1,
+      firstFailureAt: now,
+      lockedUntil: 0,
+    });
+    return { locked: false, retryAfterSec: 0 };
+  }
+
+  existing.failures += 1;
+  if (existing.failures >= MAX_FAILED_ATTEMPTS) {
+    existing.lockedUntil = now + LOCKOUT_MS;
+    state.rateLimitMap.set(ip, existing);
+    return {
+      locked: true,
+      retryAfterSec: Math.ceil(LOCKOUT_MS / 1000),
+    };
+  }
+
+  state.rateLimitMap.set(ip, existing);
+  return { locked: false, retryAfterSec: 0 };
+}
+
+export function clearFailedLogins(ip: string): void {
+  state.rateLimitMap.delete(ip);
 }
 
 export function verifyAdminPassword(password: string): boolean {
-  if (!password) return false;
-
-  if (isEnvPasswordConfigured()) {
-    const expected = process.env.ADMIN_PASSWORD!.trim();
-    const expectedDigest = crypto.createHash('sha256').update(expected).digest();
-    const actualDigest = crypto.createHash('sha256').update(password).digest();
-    return crypto.timingSafeEqual(expectedDigest, actualDigest);
-  }
-
-  if (!state.claimedCredential) {
+  if (!password || !isEnvPasswordConfigured()) {
     return false;
   }
 
-  const derivedBuf = crypto.scryptSync(password, state.claimedCredential.saltHex, 64);
-  const storedBuf = Buffer.from(state.claimedCredential.hashHex, 'hex');
-  if (derivedBuf.length !== storedBuf.length) return false;
-  return crypto.timingSafeEqual(derivedBuf, storedBuf);
+  const expected = process.env.ADMIN_PASSWORD!.trim();
+  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+  const actualDigest = crypto.createHash('sha256').update(password).digest();
+  return crypto.timingSafeEqual(expectedDigest, actualDigest);
 }
 
 export function issueSessionToken(): { token: string; expiresAt: number } {
-  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  const expiresAt = Date.now() + SESSION_TTL_MS;
   const payload = Buffer.from(
     JSON.stringify({
       sub: 'admin',
       iat: Date.now(),
       exp: expiresAt,
-      nonce: crypto.randomBytes(8).toString('hex'),
+      nonce: crypto.randomBytes(12).toString('hex'),
     }),
   ).toString('base64url');
 

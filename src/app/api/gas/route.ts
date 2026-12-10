@@ -21,7 +21,12 @@ const ALLOWED_ACTIONS = new Set([
   'updatePublicProfile',
 ]);
 
-const PUBLIC_CACHE_INVALIDATING_TABS = new Set(['Public_Profile', 'Writings']);
+const PUBLIC_CACHE_INVALIDATING_TABS = new Set([
+  'Public_Profile',
+  'Public_Projects',
+  'Public_Experience',
+  'Writings',
+]);
 
 export async function POST(req: NextRequest) {
   if (!verifyBearerRequest(req)) {
@@ -75,7 +80,7 @@ export async function POST(req: NextRequest) {
   ) {
     invalidatePublicBundleCache();
     try {
-      revalidatePath('/public');
+      revalidatePath('/');
     } catch {
       // ignore outside request cache context
     }

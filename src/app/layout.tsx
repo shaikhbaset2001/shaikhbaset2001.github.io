@@ -24,13 +24,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Shaikh Baset — LifeOS Command Center',
+  title: 'Shaikh Abdul Baset — Official Website & Portfolio',
   description:
-    'Dynamic Personal Life & Business Command Dashboard powered by Next.js App Router, Google Sheets, Google Drive, and Apps Script.',
+    'Official personal website, ventures showcase, professional timeline, and published writings of Shaikh Abdul Baset.',
   openGraph: {
-    title: 'Shaikh Baset — LifeOS Command Center',
+    title: 'Shaikh Abdul Baset — Official Website & Portfolio',
     description:
-      'Dynamic Personal Life & Business Command Dashboard powered by Next.js App Router, Google Sheets, Google Drive, and Apps Script.',
+      'Official personal website, ventures showcase, professional timeline, and published writings of Shaikh Abdul Baset.',
     type: 'website',
   },
 };
@@ -56,7 +56,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="bn"
+      lang="en"
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable} scroll-smooth`}
     >

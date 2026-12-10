@@ -31,23 +31,24 @@ export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
   return requestJson<AuthStatusResponse>('/api/auth/status');
 }
 
-export async function setupInitialPassword(
-  password: string,
-): Promise<{ ok: boolean; token?: string; error?: string }> {
-  const res = await requestJson<{ ok: boolean; token?: string; error?: string }>('/api/auth/setup', {
-    method: 'POST',
-    body: JSON.stringify({ password }),
-  });
-  if (res.ok && res.token) {
-    setAuthToken(res.token);
-  }
-  return res;
-}
-
 export async function loginAdmin(
   password: string,
-): Promise<{ ok: boolean; token?: string; error?: string }> {
-  const res = await requestJson<{ ok: boolean; token?: string; error?: string }>('/api/auth/login', {
+): Promise<{
+  ok: boolean;
+  token?: string;
+  error?: string;
+  locked?: boolean;
+  retryAfterSeconds?: number;
+  remainingAttempts?: number;
+}> {
+  const res = await requestJson<{
+    ok: boolean;
+    token?: string;
+    error?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    remainingAttempts?: number;
+  }>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ password }),
   });
@@ -93,6 +94,8 @@ export async function fetchPublicShowcase(): Promise<{
   configured?: boolean;
   data?: {
     publicProfile: Record<string, string>;
+    publicProjects: LifeOSBundle['publicProjects'];
+    publicExperience: LifeOSBundle['publicExperience'];
     writings: LifeOSBundle['writings'];
   };
   error?: string;

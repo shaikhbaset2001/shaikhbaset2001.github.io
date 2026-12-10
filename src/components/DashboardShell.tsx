@@ -72,7 +72,6 @@ export function DashboardShell() {
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [setupRequired, setSetupRequired] = useState(false);
   const [envPasswordConfigured, setEnvPasswordConfigured] = useState(false);
   const [missingEnv, setMissingEnv] = useState<string[]>([]);
 
@@ -133,7 +132,6 @@ export function DashboardShell() {
     try {
       const status = await fetchAuthStatus();
       setAuthenticated(status.authenticated);
-      setSetupRequired(status.setupRequired);
       setEnvPasswordConfigured(status.envPasswordConfigured);
       setMissingEnv(status.missingEnv || []);
       setAuthChecked(true);
@@ -177,6 +175,36 @@ export function DashboardShell() {
       syncData();
     }
   }, [authenticated, syncData]);
+
+  const handleLogout = useCallback(() => {
+    setAuthToken(null);
+    setAuthenticated(false);
+    setBundle(null);
+  }, []);
+
+  // 15-minute inactivity auto-logout safeguard
+  useEffect(() => {
+    if (!authenticated) return;
+    const INACTIVITY_LIMIT_MS = 15 * 60 * 1000;
+    let timerId: ReturnType<typeof setTimeout> = setTimeout(() => {
+      handleLogout();
+    }, INACTIVITY_LIMIT_MS);
+
+    const resetTimer = () => {
+      clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        handleLogout();
+      }, INACTIVITY_LIMIT_MS);
+    };
+
+    const activityEvents = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'] as const;
+    activityEvents.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+
+    return () => {
+      clearTimeout(timerId);
+      activityEvents.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [authenticated, handleLogout]);
 
   const handleUpsertRow = async (
     sheetName: string,
@@ -377,14 +405,8 @@ export function DashboardShell() {
     }
   };
 
-  const handleLogout = () => {
-    setAuthToken(null);
-    setAuthenticated(false);
-    setBundle(null);
-  };
-
   const openPublicRoute = () => {
-    router.push('/public');
+    router.push('/');
   };
 
   if (!authChecked) {
@@ -398,7 +420,6 @@ export function DashboardShell() {
   if (!authenticated) {
     return (
       <AuthGate
-        setupRequired={setupRequired}
         envPasswordConfigured={envPasswordConfigured}
         lang={lang}
         theme={theme}
@@ -406,7 +427,6 @@ export function DashboardShell() {
         onToggleTheme={toggleTheme}
         onAuthenticated={() => {
           setAuthenticated(true);
-          setSetupRequired(false);
         }}
         onOpenPublic={openPublicRoute}
       />
