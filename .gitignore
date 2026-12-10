@@ -1,77 +1,28 @@
-# ============================================================================
-# Hugo Site .gitignore
-# ============================================================================
-
-# ============================================================================
-# Hugo Build Artifacts
-# ============================================================================
-
-# Generated site output
-public/
-
-# Hugo resources (processed assets)
-resources/
-
-# Hugo build lock
-.hugo_build.lock
-
-# Hugo stats
-hugo_stats.json
-
-# Auto-generated JS config
-**/assets/jsconfig.json
-
-# ============================================================================
-# Node.js & Package Managers
-# ============================================================================
+# Next.js & Build Artifacts
+.next/
+out/
+dist/
+build/
 
 # Dependencies
 node_modules/
 
-# ============================================================================
-# Environment & Configuration
-# ============================================================================
+# Lockfiles from other package managers
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
 
-# Environment variables
+# Environment & Secrets
 .env
 .env.local
 .env.*.local
 
-# ============================================================================
-# Development Tools
-# ============================================================================
-
-# IDE & Editors
+# IDE & OS
 .vscode/
 .idea/
-
-# ============================================================================
-# Generated Content
-# ============================================================================
-
-# Pagefind search index
-pagefind/
-static/pagefind/
-
-# ============================================================================
-# Operating System
-# ============================================================================
-
-# macOS
 .DS_Store
-.DS_Store?
-._*
-
-# Windows
 Thumbs.db
-Desktop.ini
-
-# Linux
-*~
-
-# ============================================================================
-# Logs & Temporary Files
-# ============================================================================
-
 *.log
 npm-debug.log*
+next-env.d.ts

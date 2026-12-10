@@ -1,4 +1,7 @@
+'use client';
+
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Briefcase,
   Flame,
@@ -24,8 +27,8 @@ import {
   callGas,
   fetchAuthStatus,
   setAuthToken,
-} from './lib/api';
-import { pickLabel, t } from './i18n/translations';
+} from '@/lib/api';
+import { pickLabel, t } from '@/i18n/translations';
 import type {
   ActiveNavId,
   LangMode,
@@ -34,17 +37,16 @@ import type {
   SchemaField,
   ThemeMode,
   Workspace,
-} from './types/lifeos';
-import { AuthGate } from './components/AuthGate';
-import { SetupAssistant } from './components/SetupAssistant';
-import { OverviewView } from './components/OverviewView';
-import { DisciplineView } from './components/DisciplineView';
-import { FinanceView } from './components/FinanceView';
-import { DynamicDomainView } from './components/DynamicDomainView';
-import { MediaVaultView } from './components/MediaVaultView';
-import { PublicSocialHubView } from './components/PublicSocialHubView';
-import { PublicShowcaseView } from './components/PublicShowcaseView';
-import { WorkspaceModal } from './components/WorkspaceModal';
+} from '@/types/lifeos';
+import { AuthGate } from '@/components/AuthGate';
+import { SetupAssistant } from '@/components/SetupAssistant';
+import { OverviewView } from '@/components/OverviewView';
+import { DisciplineView } from '@/components/DisciplineView';
+import { FinanceView } from '@/components/FinanceView';
+import { DynamicDomainView } from '@/components/DynamicDomainView';
+import { MediaVaultView } from '@/components/MediaVaultView';
+import { PublicSocialHubView } from '@/components/PublicSocialHubView';
+import { WorkspaceModal } from '@/components/WorkspaceModal';
 
 function renderWorkspaceIcon(iconName: string) {
   switch (iconName) {
@@ -63,18 +65,10 @@ function renderWorkspaceIcon(iconName: string) {
   }
 }
 
-export function App() {
-  const [lang, setLang] = useState<LangMode>(() => {
-    const saved = localStorage.getItem('lifeos-lang');
-    return saved === 'en' ? 'en' : 'bn';
-  });
-
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
-      return 'dark';
-    }
-    return 'light';
-  });
+export function DashboardShell() {
+  const router = useRouter();
+  const [lang, setLang] = useState<LangMode>('bn');
+  const [theme, setTheme] = useState<ThemeMode>('light');
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
@@ -82,7 +76,6 @@ export function App() {
   const [envPasswordConfigured, setEnvPasswordConfigured] = useState(false);
   const [missingEnv, setMissingEnv] = useState<string[]>([]);
 
-  const [publicViewOpen, setPublicViewOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<ActiveNavId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -94,6 +87,20 @@ export function App() {
   const [toastMsg, setToastMsg] = useState('');
   const [displayCurrency, setDisplayCurrency] = useState<'BDT' | 'USD'>('BDT');
   const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedLang = localStorage.getItem('lifeos-lang');
+      if (savedLang === 'en' || savedLang === 'bn') {
+        setLang(savedLang);
+      }
+      if (document.documentElement.classList.contains('dark')) {
+        setTheme('dark');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -376,16 +383,9 @@ export function App() {
     setBundle(null);
   };
 
-  if (publicViewOpen) {
-    return (
-      <PublicShowcaseView
-        lang={lang}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onBack={() => setPublicViewOpen(false)}
-      />
-    );
-  }
+  const openPublicRoute = () => {
+    router.push('/public');
+  };
 
   if (!authChecked) {
     return (
@@ -408,7 +408,7 @@ export function App() {
           setAuthenticated(true);
           setSetupRequired(false);
         }}
-        onOpenPublic={() => setPublicViewOpen(true)}
+        onOpenPublic={openPublicRoute}
       />
     );
   }
@@ -431,7 +431,8 @@ export function App() {
     if (activeNav === 'media') return t(lang, 'media');
     if (activeNav === 'public_hub') return t(lang, 'publicHub');
     if (activeNav === 'settings') return t(lang, 'settings');
-    if (selectedWorkspace) return pickLabel(lang, selectedWorkspace.name_bn, selectedWorkspace.name_en);
+    if (selectedWorkspace)
+      return pickLabel(lang, selectedWorkspace.name_bn, selectedWorkspace.name_en);
     return t(lang, 'brand');
   })();
 
@@ -451,7 +452,6 @@ export function App() {
           </button>
         </div>
 
-        {/* Core Modules */}
         <nav className="space-y-1">
           {(
             [
@@ -486,7 +486,6 @@ export function App() {
           })}
         </nav>
 
-        {/* Life Domains */}
         {lifeWorkspaces.length > 0 && (
           <div>
             <p className="mb-1.5 px-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -521,7 +520,6 @@ export function App() {
           </div>
         )}
 
-        {/* Dynamic Businesses & Projects */}
         <div>
           <div className="mb-1.5 flex items-center justify-between px-3">
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -573,7 +571,6 @@ export function App() {
         </div>
       </div>
 
-      {/* Bottom Sign Out */}
       <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
         <button
           type="button"
@@ -589,23 +586,16 @@ export function App() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 lg:block">{sidebarContent}</aside>
 
-      {/* Mobile Sidebar Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div className="w-64 shrink-0">{sidebarContent}</div>
-          <div
-            className="flex-1 bg-black/40"
-            onClick={() => setSidebarOpen(false)}
-          />
+          <div className="flex-1 bg-black/40" onClick={() => setSidebarOpen(false)} />
         </div>
       )}
 
-      {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 3-Zone Top Bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 dark:border-slate-800 dark:bg-slate-950/95">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -623,7 +613,7 @@ export function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setPublicViewOpen(true)}
+              onClick={openPublicRoute}
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Globe className="h-3.5 w-3.5" />
@@ -656,7 +646,6 @@ export function App() {
           </div>
         </header>
 
-        {/* Workspace Viewport */}
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
           {toastMsg && (
             <div className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-800 dark:border-teal-900/60 dark:bg-teal-950/60 dark:text-teal-200">
@@ -734,7 +723,7 @@ export function App() {
                   onUpdatePublicProfile={handleUpdatePublicProfile}
                   onUpsertRow={handleUpsertRow}
                   onDeleteRow={handleDeleteRow}
-                  onOpenPublicPreview={() => setPublicViewOpen(true)}
+                  onOpenPublicPreview={openPublicRoute}
                 />
               )}
 
@@ -769,5 +758,3 @@ export function App() {
     </div>
   );
 }
-
-export default App;

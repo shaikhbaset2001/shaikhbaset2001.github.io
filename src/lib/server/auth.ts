@@ -1,13 +1,25 @@
 import crypto from 'node:crypto';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextRequest } from 'next/server';
 
 interface ClaimedCredential {
   saltHex: string;
   hashHex: string;
 }
 
-let claimedCredential: ClaimedCredential | null = null;
-const runtimeFallbackSecret = crypto.randomBytes(32).toString('hex');
+interface AuthGlobalState {
+  claimedCredential: ClaimedCredential | null;
+  runtimeFallbackSecret: string;
+}
+
+const g = globalThis as typeof globalThis & { __lifeosAuthState?: AuthGlobalState };
+if (!g.__lifeosAuthState) {
+  g.__lifeosAuthState = {
+    claimedCredential: null,
+    runtimeFallbackSecret: crypto.randomBytes(32).toString('hex'),
+  };
+}
+
+const state = g.__lifeosAuthState;
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) {
@@ -15,9 +27,12 @@ function getSessionSecret(): string {
   }
   const envSeed = `${process.env.ADMIN_PASSWORD || ''}:${process.env.APPS_SCRIPT_SECRET || ''}`;
   if (envSeed !== ':') {
-    return crypto.createHmac('sha256', 'lifeos-derived-session-key').update(envSeed).digest('hex');
+    return crypto
+      .createHmac('sha256', 'lifeos-derived-session-key')
+      .update(envSeed)
+      .digest('hex');
   }
-  return runtimeFallbackSecret;
+  return state.runtimeFallbackSecret;
 }
 
 export function isEnvPasswordConfigured(): boolean {
@@ -25,7 +40,7 @@ export function isEnvPasswordConfigured(): boolean {
 }
 
 export function isSetupRequired(): boolean {
-  return !isEnvPasswordConfigured() && claimedCredential === null;
+  return !isEnvPasswordConfigured() && state.claimedCredential === null;
 }
 
 export function claimInitialPassword(password: string): boolean {
@@ -34,7 +49,7 @@ export function claimInitialPassword(password: string): boolean {
   }
   const saltHex = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, saltHex, 64).toString('hex');
-  claimedCredential = { saltHex, hashHex: derived };
+  state.claimedCredential = { saltHex, hashHex: derived };
   return true;
 }
 
@@ -48,12 +63,12 @@ export function verifyAdminPassword(password: string): boolean {
     return crypto.timingSafeEqual(expectedDigest, actualDigest);
   }
 
-  if (!claimedCredential) {
+  if (!state.claimedCredential) {
     return false;
   }
 
-  const derivedBuf = crypto.scryptSync(password, claimedCredential.saltHex, 64);
-  const storedBuf = Buffer.from(claimedCredential.hashHex, 'hex');
+  const derivedBuf = crypto.scryptSync(password, state.claimedCredential.saltHex, 64);
+  const storedBuf = Buffer.from(state.claimedCredential.hashHex, 'hex');
   if (derivedBuf.length !== storedBuf.length) return false;
   return crypto.timingSafeEqual(derivedBuf, storedBuf);
 }
@@ -107,16 +122,9 @@ export function verifySessionToken(token: string): boolean {
   }
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ ok: false, error: 'Unauthorized: Missing session token' });
-    return;
-  }
+export function verifyBearerRequest(req: NextRequest): boolean {
+  const authHeader = req.headers.get('authorization') || '';
+  if (!authHeader.startsWith('Bearer ')) return false;
   const token = authHeader.slice(7).trim();
-  if (!verifySessionToken(token)) {
-    res.status(401).json({ ok: false, error: 'Unauthorized: Invalid or expired session' });
-    return;
-  }
-  next();
+  return verifySessionToken(token);
 }

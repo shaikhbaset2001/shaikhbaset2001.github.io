@@ -1,10 +1,21 @@
+import type { WritingItem } from '@/types/lifeos';
+
 export interface GasConfigStatus {
   configured: boolean;
   missing: string[];
   urlValid: boolean;
 }
 
+export interface PublicBundleData {
+  publicProfile: Record<string, string>;
+  writings: WritingItem[];
+}
+
 const ALLOWED_GAS_HOSTS = new Set(['script.google.com', 'script.googleusercontent.com']);
+
+const g = globalThis as typeof globalThis & {
+  __lifeosPublicCache?: { expiresAt: number; data: PublicBundleData } | null;
+};
 
 export function validateGasUrl(rawUrl: string): boolean {
   try {
@@ -30,23 +41,22 @@ export function getGasConfigStatus(): GasConfigStatus {
   };
 }
 
-let publicBundleCache: { expiresAt: number; data: unknown } | null = null;
-
 export function invalidatePublicBundleCache(): void {
-  publicBundleCache = null;
+  g.__lifeosPublicCache = null;
 }
 
-export function getCachedPublicBundle(): unknown | null {
-  if (!publicBundleCache) return null;
-  if (Date.now() > publicBundleCache.expiresAt) {
-    publicBundleCache = null;
+export function getCachedPublicBundle(): PublicBundleData | null {
+  const cache = g.__lifeosPublicCache;
+  if (!cache) return null;
+  if (Date.now() > cache.expiresAt) {
+    g.__lifeosPublicCache = null;
     return null;
   }
-  return publicBundleCache.data;
+  return cache.data;
 }
 
-export function setCachedPublicBundle(data: unknown): void {
-  publicBundleCache = {
+export function setCachedPublicBundle(data: PublicBundleData): void {
+  g.__lifeosPublicCache = {
     expiresAt: Date.now() + 30_000,
     data,
   };
@@ -55,16 +65,17 @@ export function setCachedPublicBundle(data: unknown): void {
 export async function callAppsScript<T = unknown>(
   action: string,
   payload: Record<string, unknown> = {},
-): Promise<{ ok: boolean; data?: T; error?: string; [key: string]: unknown }> {
+): Promise<{ ok: boolean; data?: T; notConfigured?: boolean; missing?: string[]; error?: string; [key: string]: unknown }> {
   const status = getGasConfigStatus();
   if (!status.configured) {
     return {
       ok: false,
       notConfigured: true,
       missing: status.missing,
-      error: !status.urlValid && status.missing.length === 0
-        ? 'Invalid APPS_SCRIPT_URL: must be an https://script.google.com/... Web App URL'
-        : `Missing server configuration: ${status.missing.join(', ')}`,
+      error:
+        !status.urlValid && status.missing.length === 0
+          ? 'Invalid APPS_SCRIPT_URL: must be an https://script.google.com/... Web App URL'
+          : `Missing server configuration: ${status.missing.join(', ')}`,
     };
   }
 
@@ -87,6 +98,7 @@ export async function callAppsScript<T = unknown>(
       }),
       redirect: 'follow',
       signal: controller.signal,
+      cache: 'no-store',
     });
 
     const text = await response.text();
@@ -100,8 +112,7 @@ export async function callAppsScript<T = unknown>(
       };
     }
 
-    const parsed = JSON.parse(trimmed) as { ok: boolean; data?: T; error?: string };
-    return parsed;
+    return JSON.parse(trimmed) as { ok: boolean; data?: T; error?: string };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to connect to Google Apps Script';
     return {
@@ -111,4 +122,39 @@ export async function callAppsScript<T = unknown>(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function getPublicShowcaseBundle(): Promise<{
+  ok: boolean;
+  configured: boolean;
+  cached?: boolean;
+  data: PublicBundleData;
+  error?: string;
+}> {
+  const gasStatus = getGasConfigStatus();
+  if (!gasStatus.configured) {
+    return {
+      ok: true,
+      configured: false,
+      data: { publicProfile: {}, writings: [] },
+    };
+  }
+
+  const cached = getCachedPublicBundle();
+  if (cached) {
+    return { ok: true, configured: true, cached: true, data: cached };
+  }
+
+  const result = await callAppsScript<PublicBundleData>('getPublicBundle', {});
+  if (!result.ok || !result.data) {
+    return {
+      ok: false,
+      configured: true,
+      data: { publicProfile: {}, writings: [] },
+      error: result.error || 'Failed to load public showcase data.',
+    };
+  }
+
+  setCachedPublicBundle(result.data);
+  return { ok: true, configured: true, cached: false, data: result.data };
 }
