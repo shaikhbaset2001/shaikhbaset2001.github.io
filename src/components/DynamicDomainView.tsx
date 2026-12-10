@@ -7,17 +7,20 @@ import {
   Trash2,
 } from 'lucide-react';
 import { pickLabel } from '../i18n/translations';
+import { WORKSPACE_ICON_OPTIONS, WorkspaceIcon } from '../lib/workspaceIcons';
 import type {
   DynamicRecord,
   FieldType,
   LangMode,
   SchemaField,
+  SidebarGroup,
   Workspace,
 } from '../types/lifeos';
 
 interface DynamicDomainViewProps {
   lang: LangMode;
   workspace: Workspace;
+  groups: SidebarGroup[];
   fields: SchemaField[];
   records: DynamicRecord[];
   saving: boolean;
@@ -41,6 +44,7 @@ function isSafeHttpUrl(url: string): boolean {
 export const DynamicDomainView: React.FC<DynamicDomainViewProps> = ({
   lang,
   workspace,
+  groups,
   fields,
   records,
   saving,
@@ -57,10 +61,13 @@ export const DynamicDomainView: React.FC<DynamicDomainViewProps> = ({
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
 
-  // Workspace rename state
+  // Workspace settings edit state
   const [editingWsName, setEditingWsName] = useState(false);
   const [wsNameBn, setWsNameBn] = useState(workspace.name_bn);
   const [wsNameEn, setWsNameEn] = useState(workspace.name_en);
+  const [wsCategory, setWsCategory] = useState(workspace.category);
+  const [wsIcon, setWsIcon] = useState(workspace.icon || 'Briefcase');
+  const [wsSortOrder, setWsSortOrder] = useState(String(workspace.sort_order ?? '1'));
 
   // New schema field form state
   const [fldKey, setFldKey] = useState('');
@@ -182,6 +189,9 @@ export const DynamicDomainView: React.FC<DynamicDomainViewProps> = ({
       ...workspace,
       name_bn: wsNameBn.trim() || workspace.name_bn,
       name_en: wsNameEn.trim() || workspace.name_en,
+      category: wsCategory || workspace.category,
+      icon: wsIcon || workspace.icon,
+      sort_order: Number(wsSortOrder) || workspace.sort_order || 1,
     });
     if (ok) setEditingWsName(false);
   };
@@ -189,79 +199,55 @@ export const DynamicDomainView: React.FC<DynamicDomainViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Workspace Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950">
-        <div>
-          {editingWsName ? (
-            <form onSubmit={handleSaveWorkspaceTitle} className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={wsNameBn}
-                onChange={(e) => setWsNameBn(e.target.value)}
-                placeholder="বাংলা নাম"
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-              />
-              <input
-                type="text"
-                value={wsNameEn}
-                onChange={(e) => setWsNameEn(e.target.value)}
-                placeholder="English Name"
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-              >
-                {lang === 'bn' ? 'সেভ' : 'Save'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingWsName(false)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 cursor-pointer"
-              >
-                {lang === 'bn' ? 'বাতিল' : 'Cancel'}
-              </button>
-            </form>
-          ) : (
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                {pickLabel(lang, workspace.name_bn, workspace.name_en)}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setWsNameBn(workspace.name_bn);
-                  setWsNameEn(workspace.name_en);
-                  setEditingWsName(true);
-                }}
-                aria-label="Rename workspace"
-                className="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-teal-700 dark:border-slate-800 dark:bg-slate-900 dark:text-teal-400">
+              <WorkspaceIcon name={workspace.icon} className="h-5 w-5" />
             </div>
-          )}
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Sheet Tab: <span className="font-mono">{workspace.sheet_tab}</span> ·{' '}
-            <span className="font-mono tabular-nums">{records.length}</span>{' '}
-            {lang === 'bn' ? 'টি রেকর্ড' : 'records'}
-          </p>
-        </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {pickLabel(lang, workspace.name_bn, workspace.name_en)}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWsNameBn(workspace.name_bn);
+                    setWsNameEn(workspace.name_en);
+                    setWsCategory(workspace.category);
+                    setWsIcon(workspace.icon || 'Briefcase');
+                    setWsSortOrder(String(workspace.sort_order ?? '1'));
+                    setEditingWsName(!editingWsName);
+                  }}
+                  aria-label="Edit workspace settings"
+                  className="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Sheet Tab: <span className="font-mono">{workspace.sheet_tab}</span> ·{' '}
+                <span className="font-mono tabular-nums">{records.length}</span>{' '}
+                {lang === 'bn' ? 'টি রেকর্ড' : 'records'}
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowSchemaEditor(!showSchemaEditor)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              showSchemaEditor
-                ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/50 dark:text-teal-300'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-            }`}
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            <span>{lang === 'bn' ? 'ফিল্ড এডিটর (Schema)' : 'Customize Fields'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSchemaEditor(!showSchemaEditor)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showSchemaEditor
+                  ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/50 dark:text-teal-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+              }`}
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span>{lang === 'bn' ? 'ফিল্ড এডিটর (Schema)' : 'Customize Fields'}</span>
+            </button>
 
-          {workspace.category !== 'life' && (
             <button
               type="button"
               onClick={() => onArchiveWorkspace(workspace.id)}
@@ -269,17 +255,116 @@ export const DynamicDomainView: React.FC<DynamicDomainViewProps> = ({
             >
               {lang === 'bn' ? 'আর্কাইভ' : 'Archive'}
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={openNewRecord}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{lang === 'bn' ? 'নতুন রেকর্ড' : 'Add Record'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={openNewRecord}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{lang === 'bn' ? 'নতুন রেকর্ড' : 'Add Record'}</span>
+            </button>
+          </div>
         </div>
+
+        {editingWsName && (
+          <form
+            onSubmit={handleSaveWorkspaceTitle}
+            className="mt-4 space-y-4 border-t border-slate-200 pt-4 dark:border-slate-800"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {lang === 'bn' ? 'বাংলা নাম' : 'Bangla Name'}
+                </label>
+                <input
+                  type="text"
+                  value={wsNameBn}
+                  onChange={(e) => setWsNameBn(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {lang === 'bn' ? 'ইংরেজি নাম' : 'English Name'}
+                </label>
+                <input
+                  type="text"
+                  value={wsNameEn}
+                  onChange={(e) => setWsNameEn(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {lang === 'bn' ? 'সাইডবার গ্রুপ' : 'Sidebar Group'}
+                </label>
+                <select
+                  value={wsCategory}
+                  onChange={(e) => setWsCategory(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.slug}>
+                      {pickLabel(lang, g.name_bn, g.name_en)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {lang === 'bn' ? 'ক্রম (Order)' : 'Sort Order'}
+                </label>
+                <input
+                  type="number"
+                  value={wsSortOrder}
+                  onChange={(e) => setWsSortOrder(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-sm dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                {lang === 'bn' ? 'আইকন পরিবর্তন করুন' : 'Change Icon'}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {WORKSPACE_ICON_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={lang === 'bn' ? opt.label_bn : opt.label_en}
+                    onClick={() => setWsIcon(opt.id)}
+                    className={`rounded-lg border p-2 transition-colors cursor-pointer ${
+                      wsIcon === opt.id
+                        ? 'border-teal-600 bg-teal-50 text-teal-700 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-300'
+                        : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+                    }`}
+                  >
+                    <WorkspaceIcon name={opt.id} className="h-4 w-4" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingWsName(false)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700 cursor-pointer"
+              >
+                {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-teal-700 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                {lang === 'bn' ? 'আপডেট সংরক্ষণ করুন' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       {/* Dynamic Schema Editor Panel */}

@@ -20,7 +20,7 @@
  * or columns without overwriting existing data.
  */
 
-var SCHEMA_VERSION = '2.0.0';
+var SCHEMA_VERSION = '2.1.0';
 var ROOT_FOLDER_NAME = 'LifeOS_Master_Storage';
 var SECRET_PROP_KEY = 'APPS_SCRIPT_SECRET';
 var LEGACY_SECRET_PROP_KEY = 'LIFEOS_SECRET_TOKEN';
@@ -30,6 +30,14 @@ var LEGACY_SECRET_PROP_KEY = 'LIFEOS_SECRET_TOKEN';
 // ----------------------------------------------------------------------------
 var SYSTEM_TABS = {
   _System_Config: ['key', 'value', 'updated_at'],
+  _Sidebar_Groups: [
+    'id',
+    'slug',
+    'name_bn',
+    'name_en',
+    'sort_order',
+    'created_at',
+  ],
   _Workspaces: [
     'id',
     'slug',
@@ -159,61 +167,6 @@ var SYSTEM_TABS = {
     'notes',
     'updated_at',
   ],
-  Domain_Personal: [
-    'id',
-    'created_at',
-    'updated_at',
-    'title',
-    'category',
-    'status',
-    'date',
-    'notes',
-    'drive_file_url',
-  ],
-  Domain_Family: [
-    'id',
-    'created_at',
-    'updated_at',
-    'title',
-    'relation_or_event',
-    'status',
-    'date',
-    'notes',
-    'drive_file_url',
-  ],
-  Domain_Social: [
-    'id',
-    'created_at',
-    'updated_at',
-    'title',
-    'network_or_role',
-    'status',
-    'date',
-    'notes',
-    'drive_file_url',
-  ],
-  Domain_Economic: [
-    'id',
-    'created_at',
-    'updated_at',
-    'title',
-    'initiative_type',
-    'status',
-    'date',
-    'notes',
-    'drive_file_url',
-  ],
-  Domain_Political: [
-    'id',
-    'created_at',
-    'updated_at',
-    'title',
-    'area_or_initiative',
-    'status',
-    'date',
-    'notes',
-    'drive_file_url',
-  ],
   Media_Index: [
     'id',
     'file_name',
@@ -300,13 +253,13 @@ function setupSystem() {
     props.deleteProperty(LEGACY_SECRET_PROP_KEY);
   }
 
-  // Provision Drive Folder Structure
+  // Provision Drive Folder Structure (Clean Engine Folders Only)
   var rootFolder = getOrCreateFolder_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME);
-  var personalFolder = getOrCreateFolder_(rootFolder, 'Personal');
-  var familySocialPoliticalFolder = getOrCreateFolder_(rootFolder, 'Family_Social_Political');
+  var workspacesFolder = getOrCreateFolder_(rootFolder, 'Workspaces');
+  var lifeDomainsFolder = getOrCreateFolder_(rootFolder, 'Life_Domains');
+  var businessesFolder = getOrCreateFolder_(rootFolder, 'Businesses');
   var receiptsFolder = getOrCreateFolder_(rootFolder, 'Finance_Receipts');
   var publicFolder = getOrCreateFolder_(rootFolder, 'Public_Media');
-  var businessesFolder = getOrCreateFolder_(rootFolder, 'Businesses');
 
   try {
     publicFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -314,7 +267,7 @@ function setupSystem() {
     Logger.log('Notice: Could not set public sharing automatically: ' + err.message);
   }
 
-  // Provision all System Tabs & Headers
+  // Provision all Core System Tabs & Headers (Zero hardcoded domains)
   var tabNames = Object.keys(SYSTEM_TABS);
   for (var i = 0; i < tabNames.length; i++) {
     var tabName = tabNames[i];
@@ -333,66 +286,25 @@ function setupSystem() {
     schema_version: SCHEMA_VERSION,
     root_folder_id: rootFolder.getId(),
     root_folder_url: rootFolder.getUrl(),
-    personal_folder_id: personalFolder.getId(),
-    fsp_folder_id: familySocialPoliticalFolder.getId(),
+    workspaces_folder_id: workspacesFolder.getId(),
+    life_domains_folder_id: lifeDomainsFolder.getId(),
+    businesses_folder_id: businessesFolder.getId(),
     receipts_folder_id: receiptsFolder.getId(),
     public_folder_id: publicFolder.getId(),
-    businesses_folder_id: businessesFolder.getId(),
     default_currency: 'BDT',
     usd_to_bdt_rate: '120',
     setup_completed_at: nowIso,
   };
   upsertKeyValues_(ss.getSheetByName('_System_Config'), configEntries);
 
-  // Seed structural 5 Core Life Domains ONLY if _Workspaces is empty
-  var wsSheet = ss.getSheetByName('_Workspaces');
-  if (wsSheet.getLastRow() <= 1) {
-    var coreWorkspaces = [
-      ['ws_personal', 'personal', 'ব্যক্তিগত জীবন', 'Personal Life', 'life', 'Domain_Personal', personalFolder.getId(), 'User', 'active', 1, nowIso],
-      ['ws_family', 'family', 'পারিবারিক জীবন', 'Family Life', 'life', 'Domain_Family', familySocialPoliticalFolder.getId(), 'Home', 'active', 2, nowIso],
-      ['ws_social', 'social', 'সামাজিক জীবন', 'Social Life', 'life', 'Domain_Social', familySocialPoliticalFolder.getId(), 'Users', 'active', 3, nowIso],
-      ['ws_economic', 'economic', 'অর্থনৈতিক জীবন', 'Economic Life', 'life', 'Domain_Economic', receiptsFolder.getId(), 'Wallet', 'active', 4, nowIso],
-      ['ws_political', 'political', 'রাজনৈতিক জীবন', 'Political Life', 'life', 'Domain_Political', familySocialPoliticalFolder.getId(), 'Landmark', 'active', 5, nowIso],
+  // Seed ONLY structural sidebar group containers (zero default domains)
+  var groupSheet = ss.getSheetByName('_Sidebar_Groups');
+  if (groupSheet && groupSheet.getLastRow() <= 1) {
+    var defaultGroups = [
+      ['grp_life', 'life', 'লাইফ ডোমেইনসমূহ', 'Life Domains', 1, nowIso],
+      ['grp_business', 'business', 'বিজনেস ও প্রজেক্ট', 'Businesses & Projects', 2, nowIso],
     ];
-    wsSheet.getRange(2, 1, coreWorkspaces.length, coreWorkspaces[0].length).setValues(coreWorkspaces);
-  }
-
-  // Seed structural Field Schemas ONLY if _Schema_Registry is empty
-  var schemaSheet = ss.getSheetByName('_Schema_Registry');
-  if (schemaSheet.getLastRow() <= 1) {
-    var defaultSchemas = [
-      ['fld_per_1', 'ws_personal', 'title', 'শিরোনাম', 'Title', 'text', '[]', true, 1, true, nowIso],
-      ['fld_per_2', 'ws_personal', 'category', 'ধরন', 'Category', 'select', '["Health","Learning","Mindset","Document","Other"]', false, 2, true, nowIso],
-      ['fld_per_3', 'ws_personal', 'status', 'অবস্থা', 'Status', 'select', '["Active","Planned","Completed","Archived"]', false, 3, true, nowIso],
-      ['fld_per_4', 'ws_personal', 'date', 'তারিখ', 'Date', 'date', '[]', false, 4, true, nowIso],
-      ['fld_per_5', 'ws_personal', 'notes', 'বিস্তারিত নোট', 'Notes', 'textarea', '[]', false, 5, true, nowIso],
-      ['fld_per_6', 'ws_personal', 'drive_file_url', 'সংযুক্ত ফাইল লিংক', 'Attachment URL', 'url', '[]', false, 6, true, nowIso],
-      ['fld_fam_1', 'ws_family', 'title', 'বিষয় / ইভেন্ট', 'Topic / Event', 'text', '[]', true, 1, true, nowIso],
-      ['fld_fam_2', 'ws_family', 'relation_or_event', 'সম্পর্ক / উপলক্ষ', 'Relation / Occasion', 'text', '[]', false, 2, true, nowIso],
-      ['fld_fam_3', 'ws_family', 'status', 'অবস্থা', 'Status', 'select', '["Upcoming","Ongoing","Resolved","Archived"]', false, 3, true, nowIso],
-      ['fld_fam_4', 'ws_family', 'date', 'তারিখ', 'Date', 'date', '[]', false, 4, true, nowIso],
-      ['fld_fam_5', 'ws_family', 'notes', 'নোট', 'Notes', 'textarea', '[]', false, 5, true, nowIso],
-      ['fld_fam_6', 'ws_family', 'drive_file_url', 'সংযুক্ত ফাইল লিংক', 'Attachment URL', 'url', '[]', false, 6, true, nowIso],
-      ['fld_soc_1', 'ws_social', 'title', 'কার্যক্রম / সম্পর্ক', 'Initiative / Contact', 'text', '[]', true, 1, true, nowIso],
-      ['fld_soc_2', 'ws_social', 'network_or_role', 'নেটওয়ার্ক / ভূমিকা', 'Network / Role', 'text', '[]', false, 2, true, nowIso],
-      ['fld_soc_3', 'ws_social', 'status', 'অবস্থা', 'Status', 'select', '["Active","Follow-up","Completed"]', false, 3, true, nowIso],
-      ['fld_soc_4', 'ws_social', 'date', 'তারিখ', 'Date', 'date', '[]', false, 4, true, nowIso],
-      ['fld_soc_5', 'ws_social', 'notes', 'নোট', 'Notes', 'textarea', '[]', false, 5, true, nowIso],
-      ['fld_soc_6', 'ws_social', 'drive_file_url', 'সংযুক্ত ফাইল লিংক', 'Attachment URL', 'url', '[]', false, 6, true, nowIso],
-      ['fld_eco_1', 'ws_economic', 'title', 'উদ্যোগ / পরিকল্পনা', 'Initiative / Plan', 'text', '[]', true, 1, true, nowIso],
-      ['fld_eco_2', 'ws_economic', 'initiative_type', 'ক্যাটাগরি', 'Initiative Type', 'select', '["Income Stream","Asset Plan","Tax/Legal","Partnership"]', false, 2, true, nowIso],
-      ['fld_eco_3', 'ws_economic', 'status', 'অবস্থা', 'Status', 'select', '["Research","Active","Completed"]', false, 3, true, nowIso],
-      ['fld_eco_4', 'ws_economic', 'date', 'তারিখ', 'Date', 'date', '[]', false, 4, true, nowIso],
-      ['fld_eco_5', 'ws_economic', 'notes', 'নোট', 'Notes', 'textarea', '[]', false, 5, true, nowIso],
-      ['fld_eco_6', 'ws_economic', 'drive_file_url', 'সংযুক্ত ফাইল লিংক', 'Attachment URL', 'url', '[]', false, 6, true, nowIso],
-      ['fld_pol_1', 'ws_political', 'title', 'বিষয় / কর্মসূচি', 'Topic / Program', 'text', '[]', true, 1, true, nowIso],
-      ['fld_pol_2', 'ws_political', 'area_or_initiative', 'এলাকা / ক্ষেত্র', 'Area / Sector', 'text', '[]', false, 2, true, nowIso],
-      ['fld_pol_3', 'ws_political', 'status', 'অবস্থা', 'Status', 'select', '["Planned","Active","Completed"]', false, 3, true, nowIso],
-      ['fld_pol_4', 'ws_political', 'date', 'তারিখ', 'Date', 'date', '[]', false, 4, true, nowIso],
-      ['fld_pol_5', 'ws_political', 'notes', 'নোট', 'Notes', 'textarea', '[]', false, 5, true, nowIso],
-      ['fld_pol_6', 'ws_political', 'drive_file_url', 'সংযুক্ত ফাইল লিংক', 'Attachment URL', 'url', '[]', false, 6, true, nowIso],
-    ];
-    schemaSheet.getRange(2, 1, defaultSchemas.length, defaultSchemas[0].length).setValues(defaultSchemas);
+    groupSheet.getRange(2, 1, defaultGroups.length, defaultGroups[0].length).setValues(defaultGroups);
   }
 
   Logger.log('====================================================');
@@ -498,7 +410,16 @@ function doPost(e) {
 // 3. Action Handlers
 // ----------------------------------------------------------------------------
 function handleBootstrap_(ss) {
-  // Ensure new v2 public tabs exist automatically if upgrading from v1
+  // Ensure dynamic sidebar groups and v2 public tabs exist automatically
+  var groupSheet = ensureSheetWithHeaders_(ss, '_Sidebar_Groups', SYSTEM_TABS._Sidebar_Groups);
+  if (groupSheet.getLastRow() <= 1) {
+    var initIso = new Date().toISOString();
+    var initGroups = [
+      ['grp_life', 'life', 'লাইফ ডোমেইনসমূহ', 'Life Domains', 1, initIso],
+      ['grp_business', 'business', 'বিজনেস ও প্রজেক্ট', 'Businesses & Projects', 2, initIso],
+    ];
+    groupSheet.getRange(2, 1, initGroups.length, initGroups[0].length).setValues(initGroups);
+  }
   ensureSheetWithHeaders_(ss, 'Public_Projects', SYSTEM_TABS.Public_Projects);
   ensureSheetWithHeaders_(ss, 'Public_Experience', SYSTEM_TABS.Public_Experience);
 
@@ -508,6 +429,7 @@ function handleBootstrap_(ss) {
     configMap[configRows[i].key] = configRows[i].value;
   }
 
+  var sidebarGroups = readSheetObjects_(groupSheet);
   var workspaces = readSheetObjects_(ss.getSheetByName('_Workspaces'));
   var schemas = readSheetObjects_(ss.getSheetByName('_Schema_Registry'));
 
@@ -528,6 +450,7 @@ function handleBootstrap_(ss) {
     ok: true,
     data: {
       config: configMap,
+      sidebarGroups: sidebarGroups,
       workspaces: workspaces,
       schemas: schemas,
       domainRecords: domainRecords,
@@ -689,21 +612,22 @@ function handleDeleteRow_(ss, payload) {
 function handleCreateWorkspace_(ss, payload) {
   var nameBn = String(payload.name_bn || payload.name_en || '').trim();
   var nameEn = String(payload.name_en || payload.name_bn || '').trim();
-  var category = String(payload.category || 'business').trim();
-  var icon = String(payload.icon || 'Briefcase').trim();
+  var category = String(payload.category || 'life').trim();
+  var icon = String(payload.icon || 'Compass').trim();
   if (!nameEn) throw new Error('Workspace name is required');
 
   var slugBase = nameEn
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  if (!slugBase) slugBase = 'project_' + Utilities.getUuid().slice(0, 6);
+  if (!slugBase) slugBase = 'space_' + Utilities.getUuid().slice(0, 6);
 
   var id = 'ws_' + slugBase + '_' + Utilities.getUuid().slice(0, 4);
-  var tabName = 'Biz_' + slugBase.slice(0, 24);
+  var tabPrefix = category === 'life' ? 'Life_' : category === 'business' ? 'Biz_' : 'Space_';
+  var tabName = tabPrefix + slugBase.slice(0, 22);
   var suffix = 1;
   while (ss.getSheetByName(tabName)) {
-    tabName = 'Biz_' + slugBase.slice(0, 20) + '_' + suffix;
+    tabName = tabPrefix + slugBase.slice(0, 18) + '_' + suffix;
     suffix++;
   }
 
@@ -711,16 +635,32 @@ function handleCreateWorkspace_(ss, payload) {
   ensureSheetWithHeaders_(ss, tabName, defaultCols);
 
   var configRows = readSheetObjects_(ss.getSheetByName('_System_Config'));
-  var businessesFolderId = '';
+  var configByKey = {};
   for (var i = 0; i < configRows.length; i++) {
-    if (configRows[i].key === 'businesses_folder_id') {
-      businessesFolderId = configRows[i].value;
-      break;
+    configByKey[configRows[i].key] = configRows[i].value;
+  }
+
+  var folderKey =
+    category === 'life'
+      ? 'life_domains_folder_id'
+      : category === 'business'
+        ? 'businesses_folder_id'
+        : 'workspaces_folder_id';
+  var folderSubName =
+    category === 'life' ? 'Life_Domains' : category === 'business' ? 'Businesses' : 'Workspaces';
+
+  var parentFolderId = configByKey[folderKey] || '';
+  var parentFolder;
+  if (parentFolderId) {
+    try {
+      parentFolder = DriveApp.getFolderById(parentFolderId);
+    } catch (e) {
+      parentFolder = null;
     }
   }
-  var parentFolder = businessesFolderId
-    ? DriveApp.getFolderById(businessesFolderId)
-    : getOrCreateFolder_(getOrCreateFolder_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME), 'Businesses');
+  if (!parentFolder) {
+    parentFolder = getOrCreateFolder_(getOrCreateFolder_(DriveApp.getRootFolder(), ROOT_FOLDER_NAME), folderSubName);
+  }
   var wsFolder = getOrCreateFolder_(parentFolder, nameEn);
 
   var nowIso = new Date().toISOString();

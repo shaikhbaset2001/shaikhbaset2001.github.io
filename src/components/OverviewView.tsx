@@ -17,6 +17,7 @@ interface OverviewViewProps {
   displayCurrency: 'BDT' | 'USD';
   onNavigate: (nav: ActiveNavId) => void;
   onToggleHabitToday: (habitId: string) => void;
+  onCreateWorkspace?: () => void;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -25,6 +26,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   displayCurrency,
   onNavigate,
   onToggleHabitToday,
+  onCreateWorkspace,
 }) => {
   const today = new Date().toISOString().slice(0, 10);
   const currentMonth = today.slice(0, 7);
@@ -326,40 +328,68 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {activeWorkspaces.map((ws) => {
-            const count = (bundle.domainRecords[ws.id] || []).length;
-            const fieldCount = bundle.schemas.filter((s) => s.workspace_id === ws.id).length;
-            return (
+        {activeWorkspaces.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center dark:border-slate-800">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {lang === 'bn'
+                ? 'কোনো লাইফ ডোমেইন বা বিজনেস ওয়ার্কস্পেস এখনো যোগ করা হয়নি।'
+                : 'No life domains or business workspaces added yet.'}
+            </p>
+            {onCreateWorkspace && (
               <button
-                key={ws.id}
                 type="button"
-                onClick={() => onNavigate(`ws:${ws.id}`)}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-teal-600/50 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-teal-500/50 dark:hover:bg-slate-900 cursor-pointer"
+                onClick={onCreateWorkspace}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 cursor-pointer"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                    {pickLabel(lang, ws.name_bn, ws.name_en)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {ws.category === 'life'
-                      ? lang === 'bn'
-                        ? 'লাইফ ডোমেইন'
-                        : 'Life Domain'
-                      : lang === 'bn'
-                        ? 'বিজনেস / প্রজেক্ট'
-                        : 'Business / Project'}{' '}
-                    · <span className="font-mono tabular-nums">{count}</span>{' '}
-                    {lang === 'bn' ? 'রেকর্ড' : 'records'} ·{' '}
-                    <span className="font-mono tabular-nums">{fieldCount}</span>{' '}
-                    {lang === 'bn' ? 'ফিল্ড' : 'fields'}
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                <Plus className="h-3.5 w-3.5" />
+                <span>
+                  {lang === 'bn' ? 'প্রথম ডোমেইন / সেকশন তৈরি করুন' : 'Create First Space'}
+                </span>
               </button>
-            );
-          })}
-        </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {activeWorkspaces.map((ws) => {
+              const count = (bundle.domainRecords[ws.id] || []).length;
+              const fieldCount = bundle.schemas.filter((s) => s.workspace_id === ws.id).length;
+              const matchedGroup = (bundle.sidebarGroups || []).find(
+                (g) => g.slug === ws.category || (ws.category === 'project' && g.slug === 'business'),
+              );
+              const groupLabel = matchedGroup
+                ? pickLabel(lang, matchedGroup.name_bn, matchedGroup.name_en)
+                : ws.category === 'life'
+                  ? lang === 'bn'
+                    ? 'লাইফ ডোমেইন'
+                    : 'Life Domain'
+                  : lang === 'bn'
+                    ? 'বিজনেস / প্রজেক্ট'
+                    : 'Business / Project';
+
+              return (
+                <button
+                  key={ws.id}
+                  type="button"
+                  onClick={() => onNavigate(`ws:${ws.id}`)}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-left transition-colors hover:border-teal-600/50 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-teal-500/50 dark:hover:bg-slate-900 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {pickLabel(lang, ws.name_bn, ws.name_en)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {groupLabel} · <span className="font-mono tabular-nums">{count}</span>{' '}
+                      {lang === 'bn' ? 'রেকর্ড' : 'records'} ·{' '}
+                      <span className="font-mono tabular-nums">{fieldCount}</span>{' '}
+                      {lang === 'bn' ? 'ফিল্ড' : 'fields'}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

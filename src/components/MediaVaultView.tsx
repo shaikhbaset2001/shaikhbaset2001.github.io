@@ -25,7 +25,7 @@ export const MediaVaultView: React.FC<MediaVaultViewProps> = ({
   onUploadMedia,
   onDeleteMedia,
 }) => {
-  const [workspaceId, setWorkspaceId] = useState('ws_personal');
+  const [workspaceId, setWorkspaceId] = useState(bundle.workspaces[0]?.id || 'general');
   const [tags, setTags] = useState('');
   const [isPublic, setIsPublic] = useState(false);
   const [search, setSearch] = useState('');
@@ -117,6 +117,9 @@ export const MediaVaultView: React.FC<MediaVaultViewProps> = ({
             onChange={(e) => setWorkspaceId(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
           >
+            {bundle.workspaces.length === 0 && (
+              <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+            )}
             {bundle.workspaces.map((w) => (
               <option key={w.id} value={w.id}>
                 {pickLabel(lang, w.name_bn, w.name_en)}

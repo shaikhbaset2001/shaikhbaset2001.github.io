@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Briefcase,
   Flame,
   FolderOpen,
   Globe,
-  Home,
-  Landmark,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -17,8 +15,6 @@ import {
   RefreshCw,
   Settings,
   Sun,
-  User,
-  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -28,6 +24,7 @@ import {
   fetchAuthStatus,
   setAuthToken,
 } from '@/lib/api';
+import { WorkspaceIcon } from '@/lib/workspaceIcons';
 import { pickLabel, t } from '@/i18n/translations';
 import type {
   ActiveNavId,
@@ -35,6 +32,7 @@ import type {
   LifeOSBundle,
   MediaItem,
   SchemaField,
+  SidebarGroup,
   ThemeMode,
   Workspace,
 } from '@/types/lifeos';
@@ -47,23 +45,7 @@ import { DynamicDomainView } from '@/components/DynamicDomainView';
 import { MediaVaultView } from '@/components/MediaVaultView';
 import { PublicSocialHubView } from '@/components/PublicSocialHubView';
 import { WorkspaceModal } from '@/components/WorkspaceModal';
-
-function renderWorkspaceIcon(iconName: string) {
-  switch (iconName) {
-    case 'User':
-      return <User className="h-4 w-4 shrink-0" />;
-    case 'Home':
-      return <Home className="h-4 w-4 shrink-0" />;
-    case 'Users':
-      return <Users className="h-4 w-4 shrink-0" />;
-    case 'Wallet':
-      return <Wallet className="h-4 w-4 shrink-0" />;
-    case 'Landmark':
-      return <Landmark className="h-4 w-4 shrink-0" />;
-    default:
-      return <Briefcase className="h-4 w-4 shrink-0" />;
-  }
-}
+import { SidebarGroupModal } from '@/components/SidebarGroupModal';
 
 export function DashboardShell() {
   const router = useRouter();
@@ -86,6 +68,8 @@ export function DashboardShell() {
   const [toastMsg, setToastMsg] = useState('');
   const [displayCurrency, setDisplayCurrency] = useState<'BDT' | 'USD'>('BDT');
   const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
+  const [workspaceDefaultCategory, setWorkspaceDefaultCategory] = useState<string>('life');
+  const [showGroupModal, setShowGroupModal] = useState(false);
 
   useEffect(() => {
     try {
@@ -433,12 +417,40 @@ export function DashboardShell() {
     );
   }
 
+  const sidebarGroups: SidebarGroup[] = (
+    bundle?.sidebarGroups && bundle.sidebarGroups.length > 0
+      ? [...bundle.sidebarGroups]
+      : [
+          {
+            id: 'grp_life',
+            slug: 'life',
+            name_bn: 'লাইফ ডোমেইনসমূহ',
+            name_en: 'Life Domains',
+            sort_order: 1,
+          },
+          {
+            id: 'grp_business',
+            slug: 'business',
+            name_bn: 'বিজনেস ও প্রজেক্ট',
+            name_en: 'Businesses & Projects',
+            sort_order: 2,
+          },
+        ]
+  ).sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+
   const activeWorkspaces = (bundle?.workspaces || [])
     .filter((w) => w.status !== 'deleted' && w.status !== 'archived')
     .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
 
-  const lifeWorkspaces = activeWorkspaces.filter((w) => w.category === 'life');
-  const businessWorkspaces = activeWorkspaces.filter((w) => w.category !== 'life');
+  const knownGroupSlugs = new Set(sidebarGroups.map((g) => g.slug));
+  const orphanWorkspaces = activeWorkspaces.filter(
+    (w) => !knownGroupSlugs.has(w.category) && !(w.category === 'project' && knownGroupSlugs.has('business')),
+  );
+
+  const openNewWorkspaceModal = (categorySlug: string) => {
+    setWorkspaceDefaultCategory(categorySlug);
+    setShowWorkspaceModal(true);
+  };
 
   const selectedWorkspace = activeNav.startsWith('ws:')
     ? activeWorkspaces.find((w) => w.id === activeNav.slice(3))
@@ -506,13 +518,78 @@ export function DashboardShell() {
           })}
         </nav>
 
-        {lifeWorkspaces.length > 0 && (
+        {sidebarGroups.map((grp) => {
+          const groupSpaces = activeWorkspaces.filter(
+            (w) =>
+              w.category === grp.slug ||
+              (grp.slug === 'business' && w.category === 'project' && !knownGroupSlugs.has('project')),
+          );
+
+          return (
+            <div key={grp.id}>
+              <div className="mb-1.5 flex items-center justify-between px-3">
+                <p className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {pickLabel(lang, grp.name_bn, grp.name_en)}
+                </p>
+                <button
+                  type="button"
+                  disabled={gasNotConfigured}
+                  onClick={() => openNewWorkspaceModal(grp.slug)}
+                  aria-label={`Add item to ${grp.name_en}`}
+                  className="rounded p-0.5 text-teal-700 hover:bg-teal-50 disabled:opacity-40 dark:text-teal-400 dark:hover:bg-teal-950/60 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <nav className="space-y-1">
+                {groupSpaces.map((ws) => {
+                  const navId: ActiveNavId = `ws:${ws.id}`;
+                  const active = activeNav === navId;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveNav(navId);
+                        setSidebarOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-teal-700 text-white dark:bg-teal-600'
+                          : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <WorkspaceIcon name={ws.icon} />
+                      <span className="truncate">{pickLabel(lang, ws.name_bn, ws.name_en)}</span>
+                    </button>
+                  );
+                })}
+                {groupSpaces.length === 0 && (
+                  <button
+                    type="button"
+                    disabled={gasNotConfigured}
+                    onClick={() => openNewWorkspaceModal(grp.slug)}
+                    className="flex w-full items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-teal-600 hover:text-teal-700 disabled:opacity-40 dark:border-slate-700 dark:text-slate-400 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {lang === 'bn' ? 'নতুন ডোমেইন / সেকশন' : 'Add New Space'}
+                    </span>
+                  </button>
+                )}
+              </nav>
+            </div>
+          );
+        })}
+
+        {orphanWorkspaces.length > 0 && (
           <div>
             <p className="mb-1.5 px-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {t(lang, 'lifeDomains')}
+              {lang === 'bn' ? 'অন্যান্য সেকশন' : 'Other Spaces'}
             </p>
             <nav className="space-y-1">
-              {lifeWorkspaces.map((ws) => {
+              {orphanWorkspaces.map((ws) => {
                 const navId: ActiveNavId = `ws:${ws.id}`;
                 const active = activeNav === navId;
                 return (
@@ -529,10 +606,8 @@ export function DashboardShell() {
                         : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
                     }`}
                   >
-                    {renderWorkspaceIcon(ws.icon)}
-                    <span className="truncate">
-                      {pickLabel(lang, ws.name_bn, ws.name_en)}
-                    </span>
+                    <WorkspaceIcon name={ws.icon} />
+                    <span className="truncate">{pickLabel(lang, ws.name_bn, ws.name_en)}</span>
                   </button>
                 );
               })}
@@ -541,53 +616,17 @@ export function DashboardShell() {
         )}
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between px-3">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {t(lang, 'businesses')}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowWorkspaceModal(true)}
-              aria-label="Add business or project"
-              className="rounded p-0.5 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/60 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <nav className="space-y-1">
-            {businessWorkspaces.map((ws) => {
-              const navId: ActiveNavId = `ws:${ws.id}`;
-              const active = activeNav === navId;
-              return (
-                <button
-                  key={ws.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveNav(navId);
-                    setSidebarOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-teal-700 text-white dark:bg-teal-600'
-                      : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  {renderWorkspaceIcon(ws.icon)}
-                  <span className="truncate">{pickLabel(lang, ws.name_bn, ws.name_en)}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setShowWorkspaceModal(true)}
-              disabled={gasNotConfigured}
-              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-teal-600 hover:text-teal-700 disabled:opacity-40 dark:border-slate-700 dark:text-slate-400 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{t(lang, 'addBusiness')}</span>
-            </button>
-          </nav>
+          <button
+            type="button"
+            disabled={gasNotConfigured}
+            onClick={() => setShowGroupModal(true)}
+            className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <Layers className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+            <span className="truncate">
+              {lang === 'bn' ? 'সেকশন গ্রুপ সাজান / যোগ করুন' : 'Manage Sidebar Groups'}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -698,6 +737,7 @@ export function DashboardShell() {
                   onToggleHabitToday={(habitId) =>
                     handleToggleHabitLog(habitId, new Date().toISOString().slice(0, 10))
                   }
+                  onCreateWorkspace={() => openNewWorkspaceModal(sidebarGroups[0]?.slug || 'life')}
                 />
               )}
 
@@ -751,6 +791,7 @@ export function DashboardShell() {
                 <DynamicDomainView
                   lang={lang}
                   workspace={selectedWorkspace}
+                  groups={sidebarGroups}
                   fields={bundle.schemas.filter((s) => s.workspace_id === selectedWorkspace.id)}
                   records={bundle.domainRecords[selectedWorkspace.id] || []}
                   saving={saving}
@@ -771,8 +812,22 @@ export function DashboardShell() {
         <WorkspaceModal
           lang={lang}
           saving={saving}
+          groups={sidebarGroups}
+          defaultCategory={workspaceDefaultCategory}
           onClose={() => setShowWorkspaceModal(false)}
           onCreate={handleCreateWorkspace}
+        />
+      )}
+
+      {showGroupModal && (
+        <SidebarGroupModal
+          lang={lang}
+          saving={saving}
+          groups={sidebarGroups}
+          workspaces={activeWorkspaces}
+          onClose={() => setShowGroupModal(false)}
+          onSaveGroup={(grp) => handleUpsertRow('_Sidebar_Groups', grp)}
+          onDeleteGroup={(id) => handleDeleteRow('_Sidebar_Groups', id)}
         />
       )}
     </div>

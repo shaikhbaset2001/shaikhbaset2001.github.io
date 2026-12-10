@@ -56,7 +56,8 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   const [showHabitForm, setShowHabitForm] = useState(false);
   const [habitBn, setHabitBn] = useState('');
   const [habitEn, setHabitEn] = useState('');
-  const [habitDomain, setHabitDomain] = useState('ws_personal');
+  const defaultDomain = bundle.workspaces[0]?.id || 'general';
+  const [habitDomain, setHabitDomain] = useState(defaultDomain);
   const [habitFreq, setHabitFreq] = useState<'daily' | 'weekly'>('daily');
   const [habitTarget, setHabitTarget] = useState('7');
 
@@ -65,7 +66,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   const [blkTitle, setBlkTitle] = useState('');
   const [blkStart, setBlkStart] = useState('08:00');
   const [blkEnd, setBlkEnd] = useState('09:00');
-  const [blkDomain, setBlkDomain] = useState('ws_personal');
+  const [blkDomain, setBlkDomain] = useState(defaultDomain);
   const [blkPriority, setBlkPriority] = useState('high');
   const [blkNotes, setBlkNotes] = useState('');
 
@@ -81,7 +82,7 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
   // Goal form state
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [goalTitle, setGoalTitle] = useState('');
-  const [goalDomain, setGoalDomain] = useState('ws_personal');
+  const [goalDomain, setGoalDomain] = useState(defaultDomain);
   const [goalDate, setGoalDate] = useState('');
   const [goalNotes, setGoalNotes] = useState('');
   const [goalMilestonesText, setGoalMilestonesText] = useState('');
@@ -328,6 +329,9 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
                   onChange={(e) => setHabitDomain(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 >
+                  {bundle.workspaces.length === 0 && (
+                    <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                  )}
                   {bundle.workspaces.map((w) => (
                     <option key={w.id} value={w.id}>
                       {pickLabel(lang, w.name_bn, w.name_en)}
@@ -506,6 +510,9 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
                   onChange={(e) => setBlkDomain(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 >
+                  {bundle.workspaces.length === 0 && (
+                    <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                  )}
                   {bundle.workspaces.map((w) => (
                     <option key={w.id} value={w.id}>
                       {pickLabel(lang, w.name_bn, w.name_en)}
@@ -855,6 +862,9 @@ export const DisciplineView: React.FC<DisciplineViewProps> = ({
                     onChange={(e) => setGoalDomain(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                   >
+                    {bundle.workspaces.length === 0 && (
+                      <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                    )}
                     {bundle.workspaces.map((w) => (
                       <option key={w.id} value={w.id}>
                         {pickLabel(lang, w.name_bn, w.name_en)}

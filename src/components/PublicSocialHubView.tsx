@@ -86,7 +86,7 @@ export const PublicSocialHubView: React.FC<PublicSocialHubViewProps> = ({
   // 5. Social Drafts Form
   const [showSocialForm, setShowSocialForm] = useState(false);
   const [socPlatform, setSocPlatform] = useState('Facebook');
-  const [socWs, setSocWs] = useState('ws_personal');
+  const [socWs, setSocWs] = useState(bundle.workspaces[0]?.id || 'general');
   const [socTitle, setSocTitle] = useState('');
   const [socCaption, setSocCaption] = useState('');
   const [socMediaUrl, setSocMediaUrl] = useState('');
@@ -1049,6 +1049,9 @@ export const PublicSocialHubView: React.FC<PublicSocialHubViewProps> = ({
                 onChange={(e) => setSocWs(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
+                {bundle.workspaces.length === 0 && (
+                  <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                )}
                 {bundle.workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {pickLabel(lang, w.name_bn, w.name_en)}

@@ -10,6 +10,15 @@ export type ActiveNavId =
   | 'settings'
   | `ws:${string}`;
 
+export interface SidebarGroup {
+  id: string;
+  slug: string;
+  name_bn: string;
+  name_en: string;
+  sort_order: number | string;
+  created_at?: string;
+}
+
 export interface Workspace {
   id: string;
   slug: string;
@@ -230,6 +239,7 @@ export interface PublicExperienceItem {
 
 export interface LifeOSBundle {
   config: Record<string, string>;
+  sidebarGroups?: SidebarGroup[];
   workspaces: Workspace[];
   schemas: SchemaField[];
   domainRecords: Record<string, DynamicRecord[]>;

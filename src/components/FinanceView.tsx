@@ -44,7 +44,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [showAccForm, setShowAccForm] = useState(false);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState('bank');
-  const [accWs, setAccWs] = useState('ws_personal');
+  const defaultWs = bundle.workspaces[0]?.id || 'general';
+  const [accWs, setAccWs] = useState(defaultWs);
   const [accCurrency, setAccCurrency] = useState<'BDT' | 'USD'>('BDT');
   const [accOpening, setAccOpening] = useState('0');
 
@@ -54,7 +55,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [txType, setTxType] = useState<'income' | 'expense' | 'transfer'>('expense');
   const [txAccount, setTxAccount] = useState('');
   const [txToAccount, setTxToAccount] = useState('');
-  const [txWs, setTxWs] = useState('ws_personal');
+  const [txWs, setTxWs] = useState(defaultWs);
   const [txCategory, setTxCategory] = useState('');
   const [txAmount, setTxAmount] = useState('');
   const [txCurrency, setTxCurrency] = useState<'BDT' | 'USD'>('BDT');
@@ -63,7 +64,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   // Budget Form
   const [showBudgetForm, setShowBudgetForm] = useState(false);
   const [bdgMonth, setBdgMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [bdgWs, setBdgWs] = useState('ws_personal');
+  const [bdgWs, setBdgWs] = useState(defaultWs);
   const [bdgCategory, setBdgCategory] = useState('');
   const [bdgLimit, setBdgLimit] = useState('');
   const [bdgCurrency, setBdgCurrency] = useState<'BDT' | 'USD'>('BDT');
@@ -72,7 +73,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [showPortForm, setShowPortForm] = useState(false);
   const [portClass, setPortClass] = useState<'asset' | 'liability' | 'loan' | 'investment'>('asset');
   const [portName, setPortName] = useState('');
-  const [portWs, setPortWs] = useState('ws_personal');
+  const [portWs, setPortWs] = useState(defaultWs);
   const [portCurr, setPortCurr] = useState<'BDT' | 'USD'>('BDT');
   const [portPrincipal, setPortPrincipal] = useState('');
   const [portCurrent, setPortCurrent] = useState('');
@@ -430,6 +431,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   onChange={(e) => setTxWs(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 >
+                  {bundle.workspaces.length === 0 && (
+                    <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                  )}
                   {bundle.workspaces.map((w) => (
                     <option key={w.id} value={w.id}>
                       {pickLabel(lang, w.name_bn, w.name_en)}
@@ -682,6 +686,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   onChange={(e) => setAccWs(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 >
+                  {bundle.workspaces.length === 0 && (
+                    <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                  )}
                   {bundle.workspaces.map((w) => (
                     <option key={w.id} value={w.id}>
                       {pickLabel(lang, w.name_bn, w.name_en)}
@@ -807,6 +814,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 onChange={(e) => setBdgWs(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
+                {bundle.workspaces.length === 0 && (
+                  <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                )}
                 {bundle.workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {pickLabel(lang, w.name_bn, w.name_en)}
@@ -970,6 +980,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 onChange={(e) => setPortWs(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
+                {bundle.workspaces.length === 0 && (
+                  <option value="general">{lang === 'bn' ? 'সাধারণ (General)' : 'General'}</option>
+                )}
                 {bundle.workspaces.map((w) => (
                   <option key={w.id} value={w.id}>
                     {pickLabel(lang, w.name_bn, w.name_en)}
